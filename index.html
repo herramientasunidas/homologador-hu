@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://urrea.com https://*.urrea.com https://uhpproductosdev.blob.core.windows.net https://protoindustrial.com https://www.protoindustrial.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Homologador Proto → Urrea</title>
+<meta name="description" content="Busque un producto Proto y vea su equivalente Urrea.">
+<meta name="theme-color" content="#16212e">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-192.png">
+<style>
+  :root{
+    --bg:#f3f4f6; --card:#fff; --ink:#16212e; --muted:#5b6675; --line:#e1e4e8;
+    --brand:#16212e; --accent:#e8710a; --proto:#b3261e; --urrea:#0b5cad;
+    --ok:#127a3e; --ok-bg:#e6f4ec; --warn:#8a5a00; --warn-bg:#fff4d6; --no:#a12a2a; --no-bg:#fbe9e9;
+    --r:16px; --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;display:flex;flex-direction:column}
+  header{background:var(--brand);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 16px 70px}
+  .wrap{max-width:860px;margin:0 auto;width:100%}
+  header h1{font-size:1.3rem;margin:0;font-weight:700;display:flex;align-items:center;gap:10px}
+  header p{margin:4px 0 0;color:#c7d0da;font-size:1rem}
+  main{flex:1;padding:0 14px 24px;margin-top:-54px}
+
+  /* Buscador único */
+  .buscador{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:14px}
+  .campo{position:relative}
+  .campo svg.lupa{position:absolute;left:16px;top:50%;transform:translateY(-50%);pointer-events:none}
+  .campo input{width:100%;font:inherit;font-size:1.4rem;font-weight:600;padding:16px 52px 16px 52px;border:3px solid var(--accent);border-radius:14px;outline:none;background:#fff;color:var(--ink)}
+  .campo input::placeholder{font-weight:400;font-size:1.05rem;color:#8a939e}
+  .campo input:focus{box-shadow:0 0 0 4px rgba(232,113,10,.2)}
+  .campo input::-webkit-search-cancel-button{display:none}
+  .limpiar{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:#eef0f2;width:38px;height:38px;border-radius:50%;cursor:pointer;color:var(--muted);font-size:1.4rem;display:none;line-height:1}
+  .limpiar.ver{display:block}
+  .ayuda{color:var(--muted);font-size:.95rem;margin:10px 4px 0}
+  .ayuda b{color:var(--ink)}
+  .sugerencias{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:none}
+  .sugerencias.ver{display:block}
+
+  /* Listas de opciones (sugerencias y resultados múltiples) */
+  .opcion{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;width:100%;padding:12px 14px;cursor:pointer;border-top:1px solid var(--line)}
+  li:first-child>.opcion{border-top:0}
+  .opcion:hover,.opcion[aria-selected=true]{background:#fff3e6}
+  .opcion .cod{font-weight:700;font-size:1.05rem;word-break:break-all}
+  .opcion .cod small{display:block;font-weight:600;font-size:.72rem;letter-spacing:.6px;text-transform:uppercase}
+  .opcion .p small{color:var(--proto)} .opcion .u small{color:var(--urrea)}
+  .opcion .flechita{color:var(--accent);font-weight:700}
+  .opcion .info{grid-column:1/-1;color:var(--muted);font-size:.9rem;margin-top:-4px}
+  .opcion .pend{color:var(--warn);font-weight:600;font-size:.92rem}
+  .opcion .nada{color:var(--no);font-weight:600;font-size:.92rem}
+  .lista{list-style:none;margin:0;padding:0}
+
+  /* Tarjeta de resultado */
+  .resultado{margin-top:16px}
+  .tarjeta{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+  .estado{display:flex;align-items:flex-start;gap:10px;padding:14px 16px;font-weight:700;font-size:1.12rem;line-height:1.3}
+  .estado .ico{font-size:1.5rem;line-height:1}
+  .estado small{display:block;font-weight:500;font-size:.95rem;margin-top:3px}
+  .estado.ok{background:var(--ok-bg);color:var(--ok)}
+  .estado.warn{background:var(--warn-bg);color:var(--warn)}
+  .estado.no{background:var(--no-bg);color:var(--no)}
+  .cuerpo{padding:14px}
+
+  .comparar{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .lado{border:2px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+  .lado .cab{padding:8px 10px;font-weight:800;font-size:.95rem;letter-spacing:.5px;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .lado .cab span{font-weight:500;font-size:.78rem;letter-spacing:0;opacity:.9;text-align:right}
+  .lado.proto{border-color:#f1c9c6} .lado.proto .cab{background:var(--proto)}
+  .lado.urrea{border-color:#c4daf3} .lado.urrea .cab{background:var(--urrea)}
+  .lado.urrea.revision{border-color:#f0c36d} .lado.urrea.revision .cab{background:#b07800}
+  .lado .sello{background:#fff4d6;color:#8a5a00;font-weight:800;font-size:.85rem;text-align:center;padding:6px;border-bottom:1px solid #f0c36d}
+  .lado.urrea.revision .img img{opacity:.85}
+  .lado .img{aspect-ratio:1/1;background:#fafafa;display:flex;align-items:center;justify-content:center;overflow:hidden;border-bottom:1px solid var(--line)}
+  .lado .img img{width:100%;height:100%;object-fit:contain;cursor:zoom-in;background:#fff}
+  .lado .img .sinfoto{color:var(--muted);font-size:.9rem;padding:12px;text-align:center}
+  .lado .img.vacio{background:repeating-linear-gradient(45deg,#f6f7f8,#f6f7f8 10px,#eef0f2 10px,#eef0f2 20px)}
+  .lado .txt{padding:10px}
+  .lado .codigo{font-size:1.45rem;font-weight:800;word-break:break-all;line-height:1.15}
+  .lado .nombre{font-size:.95rem;color:#333;margin-top:4px}
+  .lado .nota-foto{font-size:.78rem;color:var(--warn);margin-top:6px}
+  .lado .img .recorte{width:100%;max-height:100%;background-repeat:no-repeat;background-color:#fff;cursor:zoom-in}
+  .lado .img{position:relative}
+  .lado .img .nota-cat{position:absolute;bottom:4px;left:4px;font-size:.7rem;background:rgba(255,255,255,.9);padding:2px 6px;border-radius:6px;color:var(--muted)}
+  .precio{margin-top:8px;font-size:1.15rem;font-weight:800;color:var(--ink)}
+  .precio small{display:block;font-size:.72rem;font-weight:500;color:var(--muted)}
+  .precio .mas-iva{font-size:.75rem;font-weight:700;color:var(--muted)}
+  .precio.sin{font-size:.9rem;color:var(--muted);font-weight:600}
+  .btn-cat{all:unset;display:inline-block;margin-top:8px;font-size:.88rem;font-weight:700;color:var(--proto);cursor:pointer;text-decoration:underline}
+  .miniaturas{display:flex;gap:6px;padding:0 10px 10px}
+  .miniaturas button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:2px;width:48px;height:48px;cursor:pointer}
+  .miniaturas img{width:100%;height:100%;object-fit:contain}
+
+  .acciones{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid var(--line);background:#fff;color:var(--ink);padding:13px 12px;border-radius:12px;font:inherit;font-size:1rem;font-weight:700;cursor:pointer;text-decoration:none;text-align:center;min-height:52px}
+  .btn.prim{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}
+  .mas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .mas .btn{min-height:auto;padding:8px 12px;font-size:.9rem;font-weight:600}
+
+  .aviso{border-radius:12px;padding:10px 12px;margin-top:12px;font-size:.95rem}
+  .aviso.warn{background:var(--warn-bg);color:var(--warn)}
+  .aviso.gris{background:#f3f4f6;color:var(--muted)}
+  .hermanas{margin-top:12px;font-size:.95rem;color:var(--muted)}
+  .hermanas button{all:unset;color:var(--ink);font-weight:700;text-decoration:underline;cursor:pointer;margin-right:10px}
+  .tambien{margin-top:10px;font-size:.95rem}
+  .tambien button{all:unset;color:var(--urrea);font-weight:700;text-decoration:underline;cursor:pointer}
+
+  .ficha{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .ficha summary{padding:12px 14px;font-weight:700;cursor:pointer;background:#f8f9fa}
+  .specs{width:100%;border-collapse:collapse;font-size:.95rem}
+  .specs th,.specs td{padding:8px 14px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+  .specs th{color:var(--muted);font-weight:500;width:42%}
+  .carac{margin:8px 0 12px;padding:0 14px 0 32px;font-size:.95rem;color:#333}
+  .carac li{margin:4px 0}
+
+  .recientes{margin-top:18px}
+  .recientes h2{font-size:.85rem;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:0 0 8px 4px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:.95rem;cursor:pointer}
+  footer{color:var(--muted);font-size:.8rem;text-align:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+
+  dialog{border:0;padding:0;border-radius:14px;max-width:min(96vw,1000px);max-height:94vh;background:#fff}
+  dialog::backdrop{background:rgba(10,15,20,.8)}
+  dialog .barra{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+  dialog .barra span{font-weight:700;font-size:1rem}
+  dialog .lienzo{overflow:auto;max-height:calc(94vh - 64px)}
+  dialog img{display:block;width:100%;height:auto}
+  dialog .hoja{position:relative}
+  dialog .marca{position:absolute;border:3px solid var(--accent);border-radius:6px;background:rgba(232,113,10,.15);box-shadow:0 0 0 4000px rgba(0,0,0,.12);pointer-events:none}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:1rem;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+  .toast.ver{opacity:1;transform:translateX(-50%)}
+
+  @media (max-width:560px){
+    body{font-size:16px}
+    .comparar{gap:8px}
+    .lado .cab{font-size:.85rem;padding:7px 8px}
+    .lado .cab span{display:none}
+    .lado .codigo{font-size:1.15rem}
+    .lado .nombre{font-size:.85rem}
+    .lado .txt{padding:8px}
+    .campo input{font-size:1.2rem}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#e8710a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>Homologador Proto → Urrea</h1>
+    <p>Busque un producto Proto y vea cuál producto Urrea ofrecer.</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="buscador" aria-label="Buscar producto">
+      <form class="campo" id="form" autocomplete="off" role="search">
+        <svg class="lupa" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8a939e" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <label for="q" style="position:absolute;left:-9999px">Buscar producto</label>
+        <input id="q" name="q" type="search" inputmode="search" autocapitalize="characters" spellcheck="false" enterkeyhint="search"
+               placeholder="Escriba el código o el nombre…" aria-autocomplete="list" aria-controls="sug" autofocus>
+        <button type="button" class="limpiar" id="limpiar" aria-label="Borrar">×</button>
+      </form>
+      <ul class="sugerencias lista" id="sug" role="listbox"></ul>
+      <p class="ayuda">Puede escribir el código <b>Proto</b> (ej. J1216ASD), el código <b>Urrea</b> (ej. 1216) o el <b>nombre</b> (ej. llave combinada 1/2).</p>
+    </section>
+
+    <section class="resultado" id="resultado" aria-live="polite"></section>
+
+    <section class="recientes" id="recientes" hidden>
+      <h2>Buscados hace poco</h2>
+      <div class="chips" id="chips"></div>
+    </section>
+  </div>
+</main>
+
+<footer id="pie"></footer>
+
+<dialog id="visor">
+  <div class="barra"><span id="visorTitulo">Imagen</span><button class="btn" id="visorCerrar" type="button" style="min-height:auto;padding:8px 14px">Cerrar</button></div>
+  <div class="lienzo"><div class="hoja"><img id="visorImg" alt=""><div class="marca" id="visorMarca" hidden></div></div></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="catalogo.js" onerror="window.CATALOGO=window.CATALOGO||null"></script>
+<script src="catalogo_proto.js" onerror="window.CATALOGO_PROTO=window.CATALOGO_PROTO||null"></script>
+<script>
+"use strict";
+(async function(){
+  const CONFIG = {
+    contacto: "Compras",              // a quién consultar cuando no hay equivalencia confirmada
+    whatsappReportes: "",             // número con indicativo, ej. "573001234567"; vacío = oculta "Reportar error"
+    iva: 0.19,                        // los PVP de las listas vienen SIN IVA; el app muestra también el valor con IVA
+    maxSugerencias: 8,
+    maxLista: 30,
+    maxRecientes: 8
+  };
+  const FOTO_PROTO = "https://www.protoindustrial.com/NAG/PRODUCT/IMAGES/HIRES/";
+
+  const $ = s => document.querySelector(s);
+  const q = $("#q"), sug = $("#sug"), res = $("#resultado"), limpiarBtn = $("#limpiar");
+
+  // ---------- Acceso: la base (equivalencias y precios) viaja cifrada; se pide la clave una vez ----------
+  const LLAVE = "homologador_llave_v1";
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function descifrar(enc, key){
+    const plano = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64(enc.iv)}, key, b64(enc.ct));
+    return JSON.parse(new TextDecoder().decode(plano));
+  }
+  async function llaveDesdeClave(enc, clave){
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave.trim().toLowerCase()), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({name:"PBKDF2", salt:b64(enc.salt), iterations:enc.iter, hash:"SHA-256"},
+                                   base, {name:"AES-GCM", length:256}, true, ["decrypt"]);
+  }
+  async function obtenerDatos(){
+    let enc;
+    try{ enc = await (await fetch("datos.enc.json", {cache:"no-cache"})).json(); }
+    catch{ return null; }
+    const guardada = localStorage.getItem(LLAVE);
+    if(guardada){
+      try{
+        const key = await crypto.subtle.importKey("raw", b64(guardada), "AES-GCM", false, ["decrypt"]);
+        return await descifrar(enc, key);
+      }catch{ localStorage.removeItem(LLAVE); }      // la clave cambió: se vuelve a pedir
+    }
+    const buscador = $(".buscador"); buscador.hidden = true;
+    res.innerHTML = `<div class="tarjeta"><div class="estado warn"><span class="ico">🔒</span><div>Escriba la clave de acceso<small>Se la entrega ${esc(CONFIG.contacto)}. Solo se pide la primera vez en este equipo.</small></div></div>
+      <form class="cuerpo" id="formClave"><div class="campo"><input id="clave" type="password" autocomplete="current-password" placeholder="Clave de acceso" style="padding-left:16px;text-transform:none"></div>
+      <button class="btn prim" type="submit" style="width:100%;margin-top:12px">Entrar</button><p id="errClave" class="hermanas" style="color:var(--no)"></p></form></div>`;
+    $("#clave").focus();
+    return new Promise(ok => {
+      $("#formClave").addEventListener("submit", async e => {
+        e.preventDefault();
+        $("#errClave").textContent = "Verificando…";
+        try{
+          const key = await llaveDesdeClave(enc, $("#clave").value);
+          const datos = await descifrar(enc, key);
+          const raw = new Uint8Array(await crypto.subtle.exportKey("raw", key));
+          localStorage.setItem(LLAVE, btoa(String.fromCharCode(...raw)));
+          res.innerHTML = ""; buscador.hidden = false; q.focus();
+          ok(datos);
+        }catch{ $("#errClave").textContent = "Clave incorrecta. Revísela e intente de nuevo."; }
+      });
+    });
+  }
+  function esc(s){ return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+  const D = await obtenerDatos();
+  if(!D){ res.innerHTML = '<div class="tarjeta"><div class="estado no">No se pudo cargar la base de datos. Revise la conexión e intente de nuevo.</div></div>'; return; }
+  const pesos = n => n ? "$ " + Math.round(n).toLocaleString("es-CO") : "";
+
+  // Proto: se ignoran espacios, guiones y puntos. Urrea: solo espacios, porque el guion
+  // distingue productos (49-12 = llave hex 12 mm, 4912 = pata de cuervo 3/8").
+  const norm = s => String(s||"").toUpperCase().replace(/[\s\-._]/g,"");
+  const normU = s => String(s||"").toUpperCase().replace(/\s/g,"");
+  const sinTilde = s => String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+  const urlSegura = u => /^https:\/\/([a-z0-9-]+\.)*(urrea\.com|blob\.core\.windows\.net)\//i.test(String(u||"")) ? u : "";
+
+  // ---------- Índices ----------
+  const porProto = new Map(), porUrrea = new Map(), urreaSuelto = new Map(), porUrreaRev = new Map();
+  const CAT0 = window.CATALOGO && window.CATALOGO.items ? window.CATALOGO.items : {};
+  D.registros.forEach(r => {
+    r.kp = norm(r.p); r.ku = normU(r.u);
+    const oficial = r.e === "confirmada" && CAT0[r.ku] ? (CAT0[r.ku].nombre || "") : "";
+    r.dn = sinTilde(r.d + " " + (r.dp||"") + " " + oficial);
+    porProto.set(r.kp, r);
+    // Búsqueda por código Urrea: SOLO equivalencias homologadas. Lo no validado nunca se expone.
+    if(r.u && r.e === "por_validar"){
+      if(!porUrreaRev.has(r.ku)) porUrreaRev.set(r.ku, []);
+      porUrreaRev.get(r.ku).push(r);
+    }
+    if(r.u && r.e === "confirmada"){
+      if(!porUrrea.has(r.ku)) porUrrea.set(r.ku, []);
+      porUrrea.get(r.ku).push(r);
+      const k2 = norm(r.u); if(!urreaSuelto.has(k2)) urreaSuelto.set(k2, new Set()); urreaSuelto.get(k2).add(r.ku);
+    }
+  });
+  const urreaUnicos = [...porUrrea.keys()];
+  const CAT = window.CATALOGO && window.CATALOGO.items ? window.CATALOGO.items : null;
+
+  // ---------- Búsqueda por nombre: abreviaturas y sinónimos (Colombia ↔ México) ----------
+  const SINONIMOS = [
+    ["copa","dado"], ["bristol","hexagonal","allen","hex"], ["alicate","pinza"], ["mixta","combinada"],
+    ["cortafrio","corte","diagonal"], ["hombresolo","presion"], ["ratchet","matraca","trinquete"],
+    ["expansion","ajustable","perica"], ["volvedor","maneral","mango"], ["destornillador","desarmador","dest"],
+    ["juego","jgo","set","kit"], ["impacto","imp"], ["cuadro","cuad"], ["estrella","phillips","phil"],
+    ["pala","plana"], ["corona","estrias"], ["torcometro","torquimetro","torq"], ["botador","punzon"],
+    ["centropunto","punto"], ["extension","ext"], ["pulgadas","pg","pulg"], ["metrica","mm","metrico"]
+  ];
+  const GRUPO = new Map(); SINONIMOS.forEach(g => g.forEach(w => GRUPO.set(w, g)));
+  const PALABRAS_VACIAS = new Set(["de","para","con","el","la","los","las","y","x","en","del"]);
+  function coincidePalabra(w, r){
+    if(!r.toks) r.toks = r.dn.replace(/["”'´]/g,"").split(/[\s,()]+/).filter(Boolean);
+    const formas = GRUPO.get(w) || [...GRUPO.entries()].find(([k]) => k.length>=3 && w.length>=3 && (k.startsWith(w) || w.startsWith(k)))?.[1] || [w];
+    return [w, ...formas].some(f => r.toks.some(t => t.startsWith(f) || (t.length >= 3 && f.startsWith(t) && /[a-z]/.test(t))));
+  }
+
+  // ---------- Búsqueda única: código Proto, código Urrea o nombre ----------
+  const pareceNombre = t => /[a-záéíóúñ]{3,}/i.test(t) && (/\s/.test(t.trim()) || !/\d/.test(t));
+  function protoExacto(t){ const k = norm(t); return k ? (porProto.get(k) || porProto.get("J"+k) || null) : null; }
+  function urreaExacto(t){
+    const ex = porUrrea.get(normU(t));
+    if(ex) return ex;
+    const s = urreaSuelto.get(norm(t));                // escrito sin guion, solo si no es ambiguo
+    return s && s.size === 1 ? porUrrea.get([...s][0]) : null;
+  }
+  // Opciones para elegir: cada una es un registro (par Proto → Urrea)
+  function opciones(t, max){
+    const k = norm(t); if(!k) return [];
+    const vistos = new Set(), out = [];
+    const add = r => { if(!vistos.has(r.kp) && out.length < max){ vistos.add(r.kp); out.push(r); } };
+    if(pareceNombre(t)){
+      const pal = sinTilde(t).replace(/["”'´]/g,"").split(/[\s,]+/).filter(w => w && !PALABRAS_VACIAS.has(w));
+      for(const r of D.registros){ if(pal.every(w => coincidePalabra(w, r))) add(r); if(out.length>=max) break; }
+      return out;
+    }
+    const kj = k.startsWith("J") ? k : "J"+k;
+    for(const r of D.registros) if(r.kp.startsWith(kj) || r.kp.startsWith(k)) add(r);
+    for(const ku of urreaUnicos) if(norm(ku).startsWith(k)) porUrrea.get(ku).forEach(add);
+    if(out.length < max && k.length >= 3) for(const r of D.registros) if(r.kp.includes(k)) add(r);
+    return out;
+  }
+
+  // ---------- Fotos ----------
+  // Proto: protoindustrial.com publica la foto con el código en la ruta. Si el código no existe
+  // devuelve una imagen genérica de 820x384: se descarta y se prueba la siguiente forma del código.
+  function variantesProto(p){ return [...new Set([p, p.replace(/\//g,"-"), p.replace(/\//g,"")])]; }
+  const CP = window.CATALOGO_PROTO && window.CATALOGO_PROTO.items ? window.CATALOGO_PROTO.items : {};
+  const paginaProto = it => `catalogo_proto/p${String(it.pg).padStart(4,"0")}.jpg`;
+  // Recorte de la foto del producto dentro de la página del catálogo Proto (sin guardar recortes aparte)
+  function recorteCatalogoProto(p){
+    const it = CP[p]; if(!it || !it.foto) return "";
+    const [x0,y0,x1,y1] = it.foto, w = x1-x0, h = y1-y0;
+    return `<div class="recorte" role="img" aria-label="Foto Proto ${esc(p)} (catálogo)" data-ver="Proto ${esc(p)} · catálogo" data-src="${esc(paginaProto(it))}"
+      style="background-image:url('${esc(paginaProto(it))}');background-size:${(100/w).toFixed(2)}% ${(100/h).toFixed(2)}%;background-position:${(x0/(1-w)*100).toFixed(2)}% ${(y0/(1-h)*100).toFixed(2)}%;aspect-ratio:${(w/h*0.773).toFixed(3)}"></div>`;
+  }
+  function cargarFotoProto(img){
+    const vs = variantesProto(img.dataset.proto); let i = 0;
+    const sinFoto = () => {
+      const c = img.parentNode, rec = recorteCatalogoProto(img.dataset.proto);
+      if(rec){ c.innerHTML = rec + '<div class="nota-cat">Foto del catálogo Proto</div>'; return; }
+      c.classList.add("vacio"); c.innerHTML = '<div class="sinfoto">Sin foto de Proto</div>';
+    };
+    const probar = () => {
+      if(i >= vs.length) return sinFoto();
+      img.src = FOTO_PROTO + encodeURIComponent(vs[i++]) + "_1.jpg?resize=530x530";
+    };
+    img.onload = () => { if(img.naturalWidth === 820 && img.naturalHeight === 384) probar(); else img.style.visibility = "visible"; };
+    img.onerror = probar;
+    probar();
+  }
+  function fotoUrreaHTML(r){
+    const it = CAT && CAT[normU(r.u)];
+    const fotos = it ? (it.fotos && it.fotos.length ? it.fotos : [it.foto]).filter(Boolean) : [];
+    if(!fotos.length) return {img:`<div class="img vacio"><div class="sinfoto">${it && it.no_vigente ? "Sin foto: ya no figura en Urrea" : "Sin foto de Urrea"}</div></div>`, mini:"", nota:""};
+    const img = `<div class="img"><img id="fotoUrrea" src="${esc(fotos[0])}" alt="Foto Urrea ${esc(r.u)}" referrerpolicy="no-referrer" data-ver="Urrea ${esc(r.u)}"
+                  onerror="this.parentNode.classList.add('vacio');this.parentNode.innerHTML='<div class=&quot;sinfoto&quot;>Sin conexión para ver la foto</div>'"></div>`;
+    const mini = fotos.length > 1 ? `<div class="miniaturas">${fotos.map((f,i)=>`<button type="button" data-foto="${esc(f)}" aria-label="Foto ${i+1}"><img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join("")}</div>` : "";
+    const nota = it && it.foto_tipo ? `<div class="nota-foto">📷 Foto de referencia (misma línea, otra medida)</div>` : "";
+    return {img, mini, nota};
+  }
+
+  // ---------- Ficha técnica Urrea ----------
+  function limpiarSpecs(specs){
+    const filas = [], enlaces = {}; let marca = false;
+    for(const [k, v] of specs){
+      const kl = String(k).toLowerCase(), vs = String(v||"").trim();
+      if(/^https?:\/\//i.test(vs)){
+        const u = urlSegura(vs); if(!u) continue;
+        if(/ficha/.test(kl)) enlaces.ficha = enlaces.ficha || u;
+        else if(/garant/.test(kl)) enlaces.garantia = enlaces.garantia || u;
+        else if(/certific/.test(kl)) enlaces.certificado = enlaces.certificado || u;
+        continue;
+      }
+      if(/^(brand|marca)$/.test(kl)){ if(marca) continue; marca = true; }
+      if(/^(largo|alto|ancho|profundidad|peso|volumen)$/.test(kl) && /^\d+(\.\d+)?$/.test(vs)) continue;
+      if(/lista de precios/.test(kl)) continue;
+      filas.push([k, vs]);
+    }
+    return {filas, enlaces};
+  }
+  function fichaUrrea(r){
+    const it = CAT && CAT[normU(r.u)];
+    if(!it) return {pdf:"", mas:"", detalle:""};
+    const {filas, enlaces} = limpiarSpecs(it.specs||[]);
+    const pdf = urlSegura(it.pdf) || enlaces.ficha || "";
+    const url = urlSegura(it.url);
+    const mas = (it.ficha?`<button class="btn" type="button" data-ficha="${esc(it.ficha)}" data-pg="${esc(it.pg)}" data-cod="${esc(r.u)}" data-caja="${esc((it.caja||[]).join(","))}">📖 Página del catálogo</button>`:"")
+      + (url?`<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">🌐 Ver en urrea.com</a>`:"")
+      + (enlaces.garantia?`<a class="btn" href="${esc(enlaces.garantia)}" target="_blank" rel="noopener">Garantía</a>`:"")
+      + (enlaces.certificado?`<a class="btn" href="${esc(enlaces.certificado)}" target="_blank" rel="noopener">Certificado</a>`:"");
+    const specs = filas.length ? `<table class="specs"><tbody>${filas.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>` : "";
+    const carac = (it.carac||[]).length ? `<ul class="carac">${it.carac.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>` : "";
+    const detalle = (specs||carac) ? `<details class="ficha"><summary>Ver detalles técnicos del producto Urrea</summary>${specs}${carac}</details>` : "";
+    return {pdf, mas, detalle};
+  }
+  function posibleDescontinuada(r){
+    if(!CAT) return false;
+    const it = CAT[normU(r.u)];
+    return !it || !!it.no_vigente || (!it.nombre && !it.pg);
+  }
+
+  // ---------- Pantallas ----------
+  function precioHTML(v){
+    return `<div class="precio">${pesos(v)} <span class="mas-iva">+ IVA</span>`
+      + `<small>con IVA: ${pesos(Math.round(v*(1+CONFIG.iva)))}</small></div>`;
+  }
+  function ladoProto(r){
+    const nombre = r.dp || (r.e === "confirmada" ? r.d : "");
+    return `<div class="lado proto"><div class="cab">PROTO <span>lo que pide el cliente</span></div>
+      <div class="img"><img data-proto="${esc(r.p)}" data-ver="Proto ${esc(r.p)}" alt="Foto Proto ${esc(r.p)}" referrerpolicy="no-referrer" style="visibility:hidden"></div>
+      <div class="txt"><div class="codigo">${esc(r.p)}</div>${nombre?`<div class="nombre">${esc(nombre)}</div>`:""}
+      ${r.pp?precioHTML(r.pp):""}
+      ${CP[r.p]?`<button class="btn-cat" type="button" data-ficha="${esc(paginaProto(CP[r.p]))}" data-cod="Proto ${esc(r.p)}" data-caja="${esc(CP[r.p].caja.join(","))}">📖 Ver en catálogo Proto</button>`:""}</div></div>`;
+  }
+  function ladoUrrea(r, estado){
+    if(estado === "sin_equivalencia" || !r.u){
+      return `<div class="lado urrea"><div class="cab">URREA <span>lo que usted ofrece</span></div>
+        <div class="img vacio"><div class="sinfoto" style="font-size:1.6rem">✕</div></div>
+        <div class="txt"><div class="codigo" style="font-size:1.05rem;color:var(--muted)">No hay producto Urrea equivalente</div></div></div>`;
+    }
+    const it = CAT && CAT[normU(r.u)];
+    const f = fotoUrreaHTML(r);
+    const enRevision = estado === "por_validar";
+    return `<div class="lado urrea${enRevision?" revision":""}"><div class="cab">${enRevision?"URREA PROPUESTO <span>en revisión</span>":"URREA <span>lo que usted ofrece</span>"}</div>
+      ${enRevision?`<div class="sello">⏳ EN REVISIÓN — NO OFRECER</div>`:""}
+      ${f.img}${f.mini}
+      <div class="txt"><div class="codigo">${esc(r.u)}</div><div class="nombre">${esc((it&&it.nombre)||r.d)}</div>${f.nota}
+      ${r.pu?precioHTML(r.pu):`<div class="precio sin">Precio: consultar con ${esc(CONFIG.contacto)}<small>no está en la lista de precios Urrea</small></div>`}</div></div>`;
+  }
+  // Sugerencia verificada para una equivalencia en revisión (para que Compras decida)
+  function sugerenciaHTML(r){
+    if(!r.s) return "";
+    const it = CAT && CAT[normU(r.s)];
+    const foto = it && it.foto ? `<img src="${esc(it.foto)}" alt="" referrerpolicy="no-referrer" style="width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px;flex:none">` : "";
+    return `<div class="aviso warn" style="display:flex;gap:10px;align-items:center">${foto}<div><b>Posible código correcto: ${esc(r.s)}</b>${it&&it.nombre?`<br>${esc(it.nombre)}`:""}<br><small>Pendiente de confirmar por ${esc(CONFIG.contacto)}.</small></div></div>`;
+  }
+
+  function mostrarPar(r, extra){
+    guardarReciente(r.p);
+    let estado, cuerpoExtra = "";
+    if(r.e === "confirmada"){
+      const desc = posibleDescontinuada(r);
+      estado = desc
+        ? `<div class="estado warn"><span class="ico">⚠️</span><div>Este es el equivalente, pero puede estar descontinuado<small>Confirme con ${esc(CONFIG.contacto)} que haya existencias antes de ofrecerlo.</small></div></div>`
+        : `<div class="estado ok"><span class="ico">✅</span><div>Puede ofrecer este producto Urrea<small>Revise con el cliente que la medida sea la que necesita.</small></div></div>`;
+      const fu = fichaUrrea(r);
+      const web = CAT && CAT[normU(r.u)];
+      const msg = `Producto Proto ${r.p}${r.dp?" ("+r.dp+")":""} → equivalente Urrea ${r.u} (${(web&&web.nombre)||r.d})${web&&urlSegura(web.url)?"\n"+web.url:""}`;
+      const hermanas = (porUrrea.get(r.ku)||[]).filter(x => x !== r);
+      cuerpoExtra = `<div class="acciones">
+          <button class="btn prim" type="button" data-copiar="${esc(r.u)}">📋 Copiar código Urrea</button>
+          ${fu.pdf?`<a class="btn" href="${esc(fu.pdf)}" target="_blank" rel="noopener">📄 Ficha técnica</a>`:""}
+          <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 Enviar por WhatsApp</a>
+        </div>
+        ${fu.mas?`<div class="mas">${fu.mas}</div>`:""}
+        ${fu.detalle}
+        ${hermanas.length?`<p class="hermanas">Este producto Urrea también sirve para: ${hermanas.map(h=>`<button type="button" data-ir="${esc(h.p)}">${esc(h.p)}</button>`).join("")}</p>`:""}
+        ${botonReportar(r.p)}`;
+    } else if(r.e === "por_validar"){
+      estado = `<div class="estado warn"><span class="ico">⏳</span><div>Equivalente en revisión: todavía no lo ofrezca<small>Abajo está el producto Urrea propuesto. ${esc(CONFIG.contacto)} debe confirmar si es el correcto.</small></div></div>`;
+      const fu = fichaUrrea(r);
+      cuerpoExtra = `${sugerenciaHTML(r)}
+        ${r.m?`<details class="ficha" open><summary>¿Por qué está en revisión?</summary><p style="margin:10px 14px">${esc(r.m)}</p></details>`:""}
+        ${fu.detalle}`;
+    } else {
+      estado = `<div class="estado no"><span class="ico">❌</span><div>No hay producto Urrea equivalente<small>No ofrezca otro producto sin consultar con ${esc(CONFIG.contacto)}.</small></div></div>`;
+    }
+    res.innerHTML = `<div class="tarjeta">${estado}<div class="cuerpo">
+        <div class="comparar">${ladoProto(r)}${ladoUrrea(r, r.e)}</div>
+        ${extra||""}${cuerpoExtra}
+      </div></div>`;
+    res.querySelectorAll("img[data-proto]").forEach(cargarFotoProto);
+  }
+
+  function filaOpcion(r, attrs){
+    const derecha = r.e === "confirmada"
+      ? `<div class="cod u"><small>Urrea</small>${esc(r.u)}</div>`
+      : r.e === "por_validar" && r.u
+        ? `<div class="cod u pend"><small style="color:var(--warn)">⏳ Urrea en revisión</small>${esc(r.u)}</div>`
+        : `<div class="nada">✕ Sin equivalente</div>`;
+    const info = r.u ? ((CAT && CAT[normU(r.u)] && CAT[normU(r.u)].nombre) || r.d) : (r.dp || "");
+    return `<li><button type="button" class="opcion" data-ir="${esc(r.p)}" ${attrs||""}>
+      <div class="cod p"><small>Proto</small>${esc(r.p)}</div><div class="flechita">→</div>${derecha}
+      ${info?`<div class="info">${esc(info)}</div>`:""}</button></li>`;
+  }
+
+  function mostrarLista(lista, texto){
+    res.innerHTML = `<div class="tarjeta"><div class="estado warn"><span class="ico">👇</span><div>Toque el producto que busca<small>${lista.length}${lista.length>=CONFIG.maxLista?"+":""} resultados para “${esc(texto)}”</small></div></div>
+      <ul class="lista">${lista.map(r=>filaOpcion(r)).join("")}</ul></div>`;
+  }
+  function mostrarNoEncontrado(texto){
+    res.innerHTML = `<div class="tarjeta"><div class="estado no"><span class="ico">🔍</span><div>No encontramos “${esc(texto)}”<small>Revise que el código esté bien escrito, o escriba el nombre del producto (ej. llave combinada 1/2).</small></div></div>
+      <div class="cuerpo"><div class="aviso gris">Si el cliente necesita este producto, no ofrezca un sustituto sin consultar con ${esc(CONFIG.contacto)}.</div>${botonReportar(texto)}</div></div>`;
+  }
+
+  function buscar(texto){
+    texto = String(texto ?? q.value).trim();
+    cerrarSug();
+    if(!texto){ res.innerHTML = ""; return; }
+    const rp = pareceNombre(texto) ? null : protoExacto(texto);
+    const ru = pareceNombre(texto) ? null : urreaExacto(texto);
+    if(rp){
+      // Si el mismo texto también es un código Urrea, se ofrece el cambio con un toque.
+      const extra = ru && !ru.includes(rp) ? `<p class="tambien">¿Buscaba el código <b>Urrea</b> ${esc(ru[0].u)}? <button type="button" data-ir="${esc(ru[0].p)}">Ver ese producto</button></p>` : "";
+      mostrarPar(rp, extra);
+    } else if(ru){
+      mostrarPar(ru[0]);
+    } else if(!pareceNombre(texto) && porUrreaRev.has(normU(texto))){
+      mostrarPar(porUrreaRev.get(normU(texto))[0]);     // código Urrea que solo está propuesto (en revisión)
+    } else {
+      const lista = opciones(texto, CONFIG.maxLista);
+      if(lista.length === 1) mostrarPar(lista[0]);
+      else if(lista.length) mostrarLista(lista, texto);
+      else mostrarNoEncontrado(texto);
+    }
+    pintarRecientes();
+  }
+
+  function botonReportar(ref){
+    if(!CONFIG.whatsappReportes) return "";
+    const t = `Homologador Proto→Urrea: posible error con ${ref}. Detalle: `;
+    return `<p class="hermanas"><a href="https://wa.me/${encodeURIComponent(CONFIG.whatsappReportes)}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Avisar a ${esc(CONFIG.contacto)} de un error</a></p>`;
+  }
+
+  // ---------- Sugerencias mientras escribe ----------
+  let selIdx = -1, sugItems = [];
+  function pintarSug(){
+    const t = q.value.trim();
+    limpiarBtn.classList.toggle("ver", !!t);
+    sugItems = t && t.length >= 2 ? opciones(t, CONFIG.maxSugerencias) : [];
+    if(sugItems.length === 1 && !pareceNombre(t) && (protoExacto(t) === sugItems[0])) sugItems = [];
+    selIdx = -1;
+    sug.innerHTML = sugItems.map((r,i)=>filaOpcion(r, `role="option" id="op${i}"`)).join("");
+    sug.classList.toggle("ver", sugItems.length > 0);
+  }
+  function cerrarSug(){ sug.classList.remove("ver"); sugItems = []; selIdx = -1; }
+  function marcarSel(){
+    [...sug.querySelectorAll(".opcion")].forEach((b,i)=>b.setAttribute("aria-selected", i===selIdx));
+    q.setAttribute("aria-activedescendant", selIdx>=0 ? "op"+selIdx : "");
+  }
+  let t0;
+  q.addEventListener("input", () => { clearTimeout(t0); t0 = setTimeout(pintarSug, 80); });
+  q.addEventListener("keydown", e => {
+    if(!sugItems.length) return;
+    if(e.key==="ArrowDown"){ selIdx = Math.min(selIdx+1, sugItems.length-1); marcarSel(); e.preventDefault(); }
+    else if(e.key==="ArrowUp"){ selIdx = Math.max(selIdx-1, -1); marcarSel(); e.preventDefault(); }
+    else if(e.key==="Escape"){ cerrarSug(); }
+    else if(e.key==="Enter" && selIdx>=0){ e.preventDefault(); irA(sugItems[selIdx].p); }
+  });
+  $("#form").addEventListener("submit", e => { e.preventDefault(); buscar(); q.blur(); });
+  limpiarBtn.addEventListener("click", () => { q.value = ""; res.innerHTML = ""; pintarSug(); q.focus(); });
+
+  function irA(cod){
+    q.value = cod; limpiarBtn.classList.add("ver"); buscar(cod);
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+
+  document.addEventListener("click", e => {
+    const img = e.target.closest(".lado .img img");
+    if(img && img.dataset.ver){ abrirImagen(img.src, img.dataset.ver); return; }
+    const rec = e.target.closest(".recorte");
+    if(rec){ abrirImagen(rec.dataset.src, rec.dataset.ver); return; }
+    const b = e.target.closest("[data-ir],[data-copiar],[data-ficha],[data-reciente],[data-foto]");
+    if(!b) return;
+    if(b.dataset.foto){ const p = $("#fotoUrrea"); if(p) p.src = b.dataset.foto; }
+    else if(b.dataset.ir){ irA(b.dataset.ir); }
+    else if(b.dataset.copiar){ copiar(b.dataset.copiar); }
+    else if(b.dataset.ficha){ abrirImagen(b.dataset.ficha, /^Proto/.test(b.dataset.cod||"") ? `Catálogo ${b.dataset.cod}` : `Catálogo Urrea · ${b.dataset.cod||""}`, b.dataset.caja); }
+    else if(b.dataset.reciente){ irA(b.dataset.reciente); }
+  });
+
+  // ---------- Recientes ----------
+  const KEY = "homologador_recientes_v2";
+  function leerRecientes(){ try{ return JSON.parse(localStorage.getItem(KEY))||[]; }catch{ return []; } }
+  function guardarReciente(p){
+    try{ localStorage.setItem(KEY, JSON.stringify([p, ...leerRecientes().filter(x=>x!==p)].slice(0, CONFIG.maxRecientes))); }catch{}
+  }
+  function pintarRecientes(){
+    const l = leerRecientes().filter(p => porProto.has(norm(p)));
+    $("#recientes").hidden = !l.length;
+    $("#chips").innerHTML = l.map(p=>`<button type="button" data-reciente="${esc(p)}">${esc(p)}</button>`).join("");
+  }
+
+  // ---------- Utilidades ----------
+  function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("ver"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("ver"),1800); }
+  async function copiar(txt){
+    try{ await navigator.clipboard.writeText(txt); toast("Código copiado: "+txt); }
+    catch{ const a=document.createElement("textarea"); a.value=txt; document.body.appendChild(a); a.select(); try{document.execCommand("copy"); toast("Código copiado: "+txt);}catch{} a.remove(); }
+  }
+  const visor = $("#visor");
+  function abrirImagen(src, titulo, caja){
+    $("#visorTitulo").textContent = titulo || "Imagen";
+    const img = $("#visorImg"), marca = $("#visorMarca"), lienzo = visor.querySelector(".lienzo");
+    const c = String(caja||"").split(",").map(Number);
+    marca.hidden = true;
+    img.onload = () => {
+      if(caja && c.length===4 && c.every(n=>!isNaN(n))){
+        const pad = .006;
+        Object.assign(marca.style, {left:((c[0]-pad)*100)+"%", top:((c[1]-pad)*100)+"%", width:((c[2]-c[0]+2*pad)*100)+"%", height:((c[3]-c[1]+2*pad)*100)+"%"});
+        marca.hidden = false;
+        lienzo.scrollTop = Math.max(0, c[1]*img.clientHeight - lienzo.clientHeight/2);
+      }
+    };
+    img.src = src; img.alt = titulo || "";
+    if(visor.showModal) visor.showModal(); else window.open(src, "_blank");
+  }
+  $("#visorCerrar").addEventListener("click", () => visor.close());
+  visor.addEventListener("click", e => { if(e.target===visor) visor.close(); });
+
+  // Pie
+  const m = D.meta;
+  $("#pie").innerHTML = `Base actualizada ${esc(m.generado)} · ${m.confirmada.toLocaleString("es-CO")} equivalencias · ${m.por_validar} en revisión<br>Fotos: protoindustrial.com y urrea.com · <button type="button" id="salir" style="all:unset;text-decoration:underline;cursor:pointer">Cerrar acceso en este equipo</button>`;
+  $("#salir").addEventListener("click", () => { localStorage.removeItem(LLAVE); location.reload(); });
+
+  // Enlaces directos: ?p=J1216ASD, ?u=1216 o ?q=texto
+  const params = new URLSearchParams(location.search);
+  const inicial = params.get("q") || params.get("p") || params.get("u");
+  if(inicial) irA(inicial);
+  pintarRecientes();
+
+  if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>
