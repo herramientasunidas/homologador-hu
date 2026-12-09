@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://urrea.com https://*.urrea.com https://uhpproductosdev.blob.core.windows.net https://protoindustrial.com https://www.protoindustrial.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://urrea.com https://*.urrea.com https://uhpproductosdev.blob.core.windows.net https://protoindustrial.com https://www.protoindustrial.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Homologador Proto → Urrea</title>
@@ -205,53 +205,116 @@
   const $ = s => document.querySelector(s);
   const q = $("#q"), sug = $("#sug"), res = $("#resultado"), limpiarBtn = $("#limpiar");
 
-  // ---------- Acceso: la base (equivalencias y precios) viaja cifrada; se pide la clave una vez ----------
-  const LLAVE = "homologador_llave_v1";
+  // ---------- Acceso por usuario (Firebase): cada asesor entra con su correo y su clave ----------
+  // La base viaja cifrada con una llave aleatoria. Firebase solo entrega esa llave (Firestore config/llave)
+  // a los correos autorizados, después de iniciar sesión. La sesión queda guardada en este equipo para
+  // trabajar sin señal; al conectarse se revisa que la cuenta siga activa (si la inhabilitan, se cierra).
+  const FB = { apiKey: "AIzaSyB-gRbHZDWIKohCAoD39skYqEHR-1WeA20", proyecto: "homologador-hu" };
+  const DOC_LLAVE = `https://firestore.googleapis.com/v1/projects/${FB.proyecto}/databases/(default)/documents/config/llave`;
+  const SESION = "homologador_sesion_v2";
+  localStorage.removeItem("homologador_llave_v1");                  // acceso antiguo por clave única
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  async function descifrar(enc, key){
+  const leerSesion = () => { try{ return JSON.parse(localStorage.getItem(SESION)); }catch{ return null; } };
+  const guardarSesion = s => localStorage.setItem(SESION, JSON.stringify(s));
+  async function conTiempo(url, opciones, ms = 8000){
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+    try{ return await fetch(url, {...opciones, signal: ctl.signal}); } finally{ clearTimeout(t); }
+  }
+  async function descifrar(enc, k){
+    const key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]);
     const plano = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64(enc.iv)}, key, b64(enc.ct));
     return JSON.parse(new TextDecoder().decode(plano));
   }
-  async function llaveDesdeClave(enc, clave){
-    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave.trim().toLowerCase()), "PBKDF2", false, ["deriveKey"]);
-    return crypto.subtle.deriveKey({name:"PBKDF2", salt:b64(enc.salt), iterations:enc.iter, hash:"SHA-256"},
-                                   base, {name:"AES-GCM", length:256}, true, ["decrypt"]);
+  async function pedirLlave(idToken){
+    const r = await conTiempo(DOC_LLAVE, {headers:{Authorization:"Bearer " + idToken}});
+    if(r.status === 403) throw new Error("SIN_PERMISO");
+    if(!r.ok) throw new Error("RED");
+    return (await r.json()).fields.k.stringValue;
   }
+  async function entrar(correo, clave){
+    const r = await conTiempo(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB.apiKey}`,
+      {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({email:correo, password:clave, returnSecureToken:true})});
+    const j = await r.json();
+    if(!r.ok) throw new Error((j.error && j.error.message) || "RED");
+    return {uid:j.localId, email:j.email, rt:j.refreshToken, id:j.idToken};
+  }
+  // Con señal: renueva el token. null = sin señal (se sigue con la sesión guardada); "fuera" = cuenta inhabilitada.
+  async function renovar(s){
+    try{
+      const r = await conTiempo(`https://securetoken.googleapis.com/v1/token?key=${FB.apiKey}`,
+        {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:"grant_type=refresh_token&refresh_token=" + encodeURIComponent(s.rt)});
+      if(r.status === 400 || r.status === 401 || r.status === 403) return "fuera";
+      if(!r.ok) return null;
+      const j = await r.json(); s.rt = j.refresh_token; return j.id_token;
+    }catch{ return null; }
+  }
+  function cerrarSesion(){
+    const s = leerSesion();
+    if(s) localStorage.removeItem("homologador_recientes_" + s.uid);
+    localStorage.removeItem(SESION);
+    location.reload();
+  }
+  const MENSAJES = {
+    INVALID_LOGIN_CREDENTIALS: "Correo o clave incorrectos. Revíselos e intente de nuevo.",
+    INVALID_PASSWORD: "Correo o clave incorrectos. Revíselos e intente de nuevo.",
+    EMAIL_NOT_FOUND: "Correo o clave incorrectos. Revíselos e intente de nuevo.",
+    INVALID_EMAIL: "Escriba el correo completo (ej. nombre@herramientasunidas.com).",
+    USER_DISABLED: `Este usuario está desactivado. Consulte con ${CONFIG.contacto}.`,
+    SIN_PERMISO: `Este correo no tiene acceso al homologador. Consulte con ${CONFIG.contacto}.`,
+    RED: "No hay conexión. La primera vez necesita internet para entrar."
+  };
   async function obtenerDatos(){
     let enc;
     try{ enc = await (await fetch("datos.enc.json", {cache:"no-cache"})).json(); }
     catch{ return null; }
-    const guardada = localStorage.getItem(LLAVE);
-    if(guardada){
-      try{
-        const key = await crypto.subtle.importKey("raw", b64(guardada), "AES-GCM", false, ["decrypt"]);
-        return await descifrar(enc, key);
-      }catch{ localStorage.removeItem(LLAVE); }      // la clave cambió: se vuelve a pedir
+    const s = leerSesion();
+    if(s && s.k){
+      const id = await renovar(s);
+      if(id === "fuera"){ cerrarSesion(); return new Promise(()=>{}); }
+      if(id){                                   // con señal: trae la llave vigente (por si se cambió)
+        try{ s.k = await pedirLlave(id); }
+        catch(e){ if(e.message === "SIN_PERMISO"){ cerrarSesion(); return new Promise(()=>{}); } }
+        guardarSesion(s);
+      }
+      try{ USUARIO = s; return await descifrar(enc, s.k); }
+      catch{ if(!id){ return "SIN_RED"; } }     // base nueva sin señal para traer la llave nueva
     }
     const buscador = $(".buscador"); buscador.hidden = true;
-    res.innerHTML = `<div class="tarjeta"><div class="estado warn"><span class="ico">🔒</span><div>Escriba la clave de acceso<small>Se la entrega ${esc(CONFIG.contacto)}. Solo se pide la primera vez en este equipo.</small></div></div>
-      <form class="cuerpo" id="formClave"><div class="campo"><input id="clave" type="password" autocomplete="current-password" placeholder="Clave de acceso" style="padding-left:16px;text-transform:none"></div>
-      <button class="btn prim" type="submit" style="width:100%;margin-top:12px">Entrar</button><p id="errClave" class="hermanas" style="color:var(--no)"></p></form></div>`;
-    $("#clave").focus();
+    res.innerHTML = `<div class="tarjeta"><div class="estado warn"><span class="ico">🔒</span><div>Inicie sesión<small>Con su correo de la empresa y la clave que le entregó ${esc(CONFIG.contacto)}. Solo se pide la primera vez en este equipo.</small></div></div>
+      <form class="cuerpo" id="formClave">
+        <div class="campo"><input id="correo" type="email" autocomplete="username" inputmode="email" placeholder="Correo (ej. nombre@herramientasunidas.com)" style="padding-left:16px;text-transform:none"></div>
+        <div class="campo" style="margin-top:10px"><input id="clave" type="password" autocomplete="current-password" placeholder="Clave" style="padding-left:16px;text-transform:none"></div>
+        <button class="btn prim" type="submit" style="width:100%;margin-top:12px">Entrar</button><p id="errClave" class="hermanas" style="color:var(--no)"></p></form></div>`;
+    $("#correo").value = (s && s.email) || "";
+    ($("#correo").value ? $("#clave") : $("#correo")).focus();
     return new Promise(ok => {
       $("#formClave").addEventListener("submit", async e => {
         e.preventDefault();
+        const correo = $("#correo").value.trim().toLowerCase(), clave = $("#clave").value.trim();
+        if(!correo || !clave){ $("#errClave").textContent = "Escriba su correo y su clave."; return; }
         $("#errClave").textContent = "Verificando…";
         try{
-          const key = await llaveDesdeClave(enc, $("#clave").value);
-          const datos = await descifrar(enc, key);
-          const raw = new Uint8Array(await crypto.subtle.exportKey("raw", key));
-          localStorage.setItem(LLAVE, btoa(String.fromCharCode(...raw)));
+          const u = await entrar(correo, clave);
+          const k = await pedirLlave(u.id);
+          const datos = await descifrar(enc, k);
+          const nueva = {uid:u.uid, email:u.email, rt:u.rt, k};
+          guardarSesion(nueva); USUARIO = nueva;
           res.innerHTML = ""; buscador.hidden = false; q.focus();
           ok(datos);
-        }catch{ $("#errClave").textContent = "Clave incorrecta. Revísela e intente de nuevo."; }
+        }catch(err){
+          const m = String(err && err.message || "");
+          $("#errClave").textContent = MENSAJES[m] || (m.startsWith("TOO_MANY_ATTEMPTS") ? "Demasiados intentos. Espere unos minutos e intente de nuevo."
+            : err.name === "AbortError" || err instanceof TypeError ? MENSAJES.RED : "No se pudo entrar. Intente de nuevo.");
+        }
       });
     });
   }
+  let USUARIO = null;
   function esc(s){ return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
   const D = await obtenerDatos();
   if(!D){ res.innerHTML = '<div class="tarjeta"><div class="estado no">No se pudo cargar la base de datos. Revise la conexión e intente de nuevo.</div></div>'; return; }
+  if(D === "SIN_RED"){ $(".buscador").hidden = true; res.innerHTML = '<div class="tarjeta"><div class="estado no">Hay una versión nueva de la base. Conéctese a internet un momento para abrirla.</div></div>'; return; }
   const pesos = n => n ? "$ " + Math.round(n).toLocaleString("es-CO") : "";
 
   // Proto: se ignoran espacios, guiones y puntos. Urrea: solo espacios, porque el guion
@@ -576,7 +639,9 @@
   });
 
   // ---------- Recientes ----------
-  const KEY = "homologador_recientes_v2";
+  // Cada usuario tiene sus propias búsquedas recientes; se borran al cerrar sesión.
+  localStorage.removeItem("homologador_recientes_v2");
+  const KEY = "homologador_recientes_" + USUARIO.uid;
   function leerRecientes(){ try{ return JSON.parse(localStorage.getItem(KEY))||[]; }catch{ return []; } }
   function guardarReciente(p){
     try{ localStorage.setItem(KEY, JSON.stringify([p, ...leerRecientes().filter(x=>x!==p)].slice(0, CONFIG.maxRecientes))); }catch{}
@@ -615,8 +680,8 @@
 
   // Pie
   const m = D.meta;
-  $("#pie").innerHTML = `Base actualizada ${esc(m.generado)} · ${m.confirmada.toLocaleString("es-CO")} equivalencias · ${m.por_validar} en revisión<br>Fotos: protoindustrial.com y urrea.com · <button type="button" id="salir" style="all:unset;text-decoration:underline;cursor:pointer">Cerrar acceso en este equipo</button>`;
-  $("#salir").addEventListener("click", () => { localStorage.removeItem(LLAVE); location.reload(); });
+  $("#pie").innerHTML = `Base actualizada ${esc(m.generado)} · ${m.confirmada.toLocaleString("es-CO")} equivalencias · ${m.por_validar} en revisión<br>Fotos: protoindustrial.com y urrea.com<br>Sesión: ${esc(USUARIO.email)} · <button type="button" id="salir" style="all:unset;text-decoration:underline;cursor:pointer">Cerrar sesión</button>`;
+  $("#salir").addEventListener("click", cerrarSesion);
 
   // Enlaces directos: ?p=J1216ASD, ?u=1216 o ?q=texto
   const params = new URLSearchParams(location.search);
