@@ -190,6 +190,7 @@
 <script src="catalogo.js" onerror="window.CATALOGO=window.CATALOGO||null"></script>
 <script src="catalogo_proto.js" onerror="window.CATALOGO_PROTO=window.CATALOGO_PROTO||null"></script>
 <script src="fotos_extra.js" onerror="window.FOTOS_EXTRA=window.FOTOS_EXTRA||null"></script>
+<script src="fotos_extra/indice.js" onerror="window.FOTOS_LOCALES=window.FOTOS_LOCALES||null"></script>
 <script>
 "use strict";
 (async function(){
@@ -406,16 +407,19 @@
   // Fotos completadas a mano (fotos_extra.js): url = foto del mismo producto tomada de internet;
   // ref = código de la misma línea (otra medida) cuya foto se muestra como referencia.
   const FX = window.FOTOS_EXTRA || {}, FXP = FX.proto || {}, FXU = FX.urrea || {};
+  // Copia guardada en el repositorio (scripts/actualizar_fotos.py); si no existe, se usa la de internet.
+  const FL = window.FOTOS_LOCALES || {};
+  const urlExtra = (lado, cod) => { const l = (FL[lado] || {})[cod], x = (lado === "proto" ? FXP : FXU)[cod]; return (l && l.f) || (x && x.url) || null; };
   const urlProto = v => FOTO_PROTO + encodeURIComponent(v) + "_1.jpg?resize=530x530";
   function cargarFotoProto(img){
     const p = img.dataset.proto, x = FXP[p] || {};
     const vs = variantesProto(p).map(v => ({src: urlProto(v)}));
-    if(x.url) vs.push({src: x.url, nota: "Foto tomada de internet"});
+    if(x.url) vs.push({src: urlExtra("proto", p), nota: "Foto tomada de internet"});
     let i = 0, actual = null, conRef = false;
     const sinFoto = () => {
       const c = img.parentNode, rec = recorteCatalogoProto(p);
       if(rec){ c.innerHTML = rec + '<div class="nota-cat">Foto del catálogo Proto</div>'; return; }
-      if(x.ref && !conRef){ conRef = true; const nr = `Foto de referencia: ${x.ref} (misma línea, otra medida)`; variantesProto(x.ref).forEach(v => vs.push({src: urlProto(v), nota: nr})); if(FXP[x.ref] && FXP[x.ref].url) vs.push({src: FXP[x.ref].url, nota: nr}); return probar(); }
+      if(x.ref && !conRef){ conRef = true; const nr = `Foto de referencia: ${x.ref} (misma línea, otra medida)`; variantesProto(x.ref).forEach(v => vs.push({src: urlProto(v), nota: nr})); if(urlExtra("proto", x.ref)) vs.push({src: urlExtra("proto", x.ref), nota: nr}); return probar(); }
       c.classList.add("vacio"); c.innerHTML = '<div class="sinfoto">Sin foto de Proto</div>';
     };
     const probar = () => {
@@ -433,8 +437,8 @@
   function fotoUrreaHTML(r){
     const it = CAT && CAT[normU(r.u)], x = FXU[normU(r.u)];
     let fotos = it ? (it.fotos && it.fotos.length ? it.fotos : [it.foto]).filter(Boolean) : [], notaX = "";
-    if(x && x.url){ fotos = [x.url]; notaX = "📷 Foto tomada de internet"; }
-    else if(x && x.ref){ const rf = CAT && CAT[normU(x.ref)]; let fr = rf ? (rf.fotos && rf.fotos.length ? rf.fotos : [rf.foto]).filter(Boolean) : []; if(FXU[normU(x.ref)] && FXU[normU(x.ref)].url) fr = [FXU[normU(x.ref)].url]; if(fr.length){ fotos = fr; notaX = `📷 Foto de referencia: ${x.ref} (misma línea, otra medida)`; } }
+    if(x && x.url){ fotos = [urlExtra("urrea", normU(r.u))]; notaX = "📷 Foto tomada de internet"; }
+    else if(x && x.ref){ const rf = CAT && CAT[normU(x.ref)]; let fr = rf ? (rf.fotos && rf.fotos.length ? rf.fotos : [rf.foto]).filter(Boolean) : []; if(urlExtra("urrea", normU(x.ref))) fr = [urlExtra("urrea", normU(x.ref))]; if(fr.length){ fotos = fr; notaX = `📷 Foto de referencia: ${x.ref} (misma línea, otra medida)`; } }
     if(!fotos.length) return {img:`<div class="img vacio"><div class="sinfoto">${it && it.no_vigente ? "Sin foto: ya no figura en Urrea" : "Sin foto de Urrea"}</div></div>`, mini:"", nota:""};
     const img = `<div class="img"><img id="fotoUrrea" src="${esc(fotos[0])}" alt="Foto Urrea ${esc(r.u)}" referrerpolicy="no-referrer" data-ver="Urrea ${esc(r.u)}"
                   onerror="this.parentNode.classList.add('vacio');this.parentNode.innerHTML='<div class=&quot;sinfoto&quot;>Sin conexión para ver la foto</div>'"></div>`;

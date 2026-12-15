@@ -1,8 +1,8 @@
 // Subir VERSION cada vez que se publique una base o app nueva para que los celulares se actualicen.
-const VERSION = "homologador-v8";
+const VERSION = "homologador-v9";
 const FOTOS = "homologador-fotos";          // caché aparte para fotos de urrea.com (con límite)
 const MAX_FOTOS = 400;
-const NUCLEO = ["./", "index.html", "datos.enc.json", "catalogo.js", "catalogo_proto.js", "fotos_extra.js", "manifest.json", "icono.svg", "icono-192.png", "icono-512.png"];
+const NUCLEO = ["./", "index.html", "datos.enc.json", "catalogo.js", "catalogo_proto.js", "fotos_extra.js", "fotos_extra/indice.js", "manifest.json", "icono.svg", "icono-192.png", "icono-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil((async () => {
