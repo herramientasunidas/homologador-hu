@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://urrea.com https://*.urrea.com https://uhpproductosdev.blob.core.windows.net https://protoindustrial.com https://www.protoindustrial.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://urrea.com https://*.urrea.com https://uhpproductosdev.blob.core.windows.net https://protoindustrial.com https://www.protoindustrial.com https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Homologador Proto → Urrea</title>
@@ -189,6 +189,7 @@
 
 <script src="catalogo.js" onerror="window.CATALOGO=window.CATALOGO||null"></script>
 <script src="catalogo_proto.js" onerror="window.CATALOGO_PROTO=window.CATALOGO_PROTO||null"></script>
+<script src="fotos_extra.js" onerror="window.FOTOS_EXTRA=window.FOTOS_EXTRA||null"></script>
 <script>
 "use strict";
 (async function(){
@@ -402,29 +403,43 @@
     return `<div class="recorte" role="img" aria-label="Foto Proto ${esc(p)} (catálogo)" data-ver="Proto ${esc(p)} · catálogo" data-src="${esc(paginaProto(it))}"
       style="background-image:url('${esc(paginaProto(it))}');background-size:${(100/w).toFixed(2)}% ${(100/h).toFixed(2)}%;background-position:${(x0/(1-w)*100).toFixed(2)}% ${(y0/(1-h)*100).toFixed(2)}%;aspect-ratio:${(w/h*0.773).toFixed(3)}"></div>`;
   }
+  // Fotos completadas a mano (fotos_extra.js): url = foto del mismo producto tomada de internet;
+  // ref = código de la misma línea (otra medida) cuya foto se muestra como referencia.
+  const FX = window.FOTOS_EXTRA || {}, FXP = FX.proto || {}, FXU = FX.urrea || {};
+  const urlProto = v => FOTO_PROTO + encodeURIComponent(v) + "_1.jpg?resize=530x530";
   function cargarFotoProto(img){
-    const vs = variantesProto(img.dataset.proto); let i = 0;
+    const p = img.dataset.proto, x = FXP[p] || {};
+    const vs = variantesProto(p).map(v => ({src: urlProto(v)}));
+    if(x.url) vs.push({src: x.url, nota: "Foto tomada de internet"});
+    let i = 0, actual = null, conRef = false;
     const sinFoto = () => {
-      const c = img.parentNode, rec = recorteCatalogoProto(img.dataset.proto);
+      const c = img.parentNode, rec = recorteCatalogoProto(p);
       if(rec){ c.innerHTML = rec + '<div class="nota-cat">Foto del catálogo Proto</div>'; return; }
+      if(x.ref && !conRef){ conRef = true; const nr = `Foto de referencia: ${x.ref} (misma línea, otra medida)`; variantesProto(x.ref).forEach(v => vs.push({src: urlProto(v), nota: nr})); if(FXP[x.ref] && FXP[x.ref].url) vs.push({src: FXP[x.ref].url, nota: nr}); return probar(); }
       c.classList.add("vacio"); c.innerHTML = '<div class="sinfoto">Sin foto de Proto</div>';
     };
     const probar = () => {
       if(i >= vs.length) return sinFoto();
-      img.src = FOTO_PROTO + encodeURIComponent(vs[i++]) + "_1.jpg?resize=530x530";
+      actual = vs[i++]; img.src = actual.src;
     };
-    img.onload = () => { if(img.naturalWidth === 820 && img.naturalHeight === 384) probar(); else img.style.visibility = "visible"; };
+    img.onload = () => {
+      if(img.naturalWidth === 820 && img.naturalHeight === 384) return probar();
+      img.style.visibility = "visible";
+      if(actual && actual.nota && !img.parentNode.querySelector(".nota-cat")) img.insertAdjacentHTML("afterend", `<div class="nota-cat">${esc(actual.nota)}</div>`);
+    };
     img.onerror = probar;
     probar();
   }
   function fotoUrreaHTML(r){
-    const it = CAT && CAT[normU(r.u)];
-    const fotos = it ? (it.fotos && it.fotos.length ? it.fotos : [it.foto]).filter(Boolean) : [];
+    const it = CAT && CAT[normU(r.u)], x = FXU[normU(r.u)];
+    let fotos = it ? (it.fotos && it.fotos.length ? it.fotos : [it.foto]).filter(Boolean) : [], notaX = "";
+    if(x && x.url){ fotos = [x.url]; notaX = "📷 Foto tomada de internet"; }
+    else if(x && x.ref){ const rf = CAT && CAT[normU(x.ref)]; let fr = rf ? (rf.fotos && rf.fotos.length ? rf.fotos : [rf.foto]).filter(Boolean) : []; if(FXU[normU(x.ref)] && FXU[normU(x.ref)].url) fr = [FXU[normU(x.ref)].url]; if(fr.length){ fotos = fr; notaX = `📷 Foto de referencia: ${x.ref} (misma línea, otra medida)`; } }
     if(!fotos.length) return {img:`<div class="img vacio"><div class="sinfoto">${it && it.no_vigente ? "Sin foto: ya no figura en Urrea" : "Sin foto de Urrea"}</div></div>`, mini:"", nota:""};
     const img = `<div class="img"><img id="fotoUrrea" src="${esc(fotos[0])}" alt="Foto Urrea ${esc(r.u)}" referrerpolicy="no-referrer" data-ver="Urrea ${esc(r.u)}"
                   onerror="this.parentNode.classList.add('vacio');this.parentNode.innerHTML='<div class=&quot;sinfoto&quot;>Sin conexión para ver la foto</div>'"></div>`;
     const mini = fotos.length > 1 ? `<div class="miniaturas">${fotos.map((f,i)=>`<button type="button" data-foto="${esc(f)}" aria-label="Foto ${i+1}"><img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join("")}</div>` : "";
-    const nota = it && it.foto_tipo ? `<div class="nota-foto">📷 Foto de referencia (misma línea, otra medida)</div>` : "";
+    const nota = notaX ? `<div class="nota-foto">${esc(notaX)}</div>` : it && it.foto_tipo ? `<div class="nota-foto">📷 Foto de referencia (misma línea, otra medida)</div>` : "";
     return {img, mini, nota};
   }
 
