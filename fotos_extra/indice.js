@@ -693,6 +693,10 @@ window.FOTOS_LOCALES = {
    "f": "fotos_extra/proto/J46326-1d16ab.jpg",
    "src": "https://static.grainger.com/rp/s/is/image/Grainger/1FZ14_AS01"
   },
+  "J46408": {
+   "f": "fotos_extra/proto/J46408-bcd85b.jpg",
+   "src": "https://www.zoro.com/static/cms/product/full/Buy Supply Inc dba Linq USA Corp_PTYxxJ46408xx49e8d3.jpeg"
+  },
   "J4795": {
    "f": "fotos_extra/proto/J4795-65a971.jpg",
    "src": "https://m.media-amazon.com/images/I/31TtvQ1fLeL._AC_.jpg"
@@ -937,6 +941,10 @@ window.FOTOS_LOCALES = {
    "f": "fotos_extra/proto/J706-313686.jpg",
    "src": "https://static.grainger.com/rp/s/is/image/Grainger/3R357_AS02?hei=800&wid=929"
   },
+  "J710L-TT": {
+   "f": "fotos_extra/proto/J710L-TT-04f38d.jpg",
+   "src": "https://www.zoro.com/static/cms/product/large/David Queller and Co_J710LxxTT.JPG"
+  },
   "J715": {
    "f": "fotos_extra/proto/J715-856e2d.jpg",
    "src": "https://m.media-amazon.com/images/I/61eDJOdOIuL._AC_SL1500_.jpg"
@@ -1060,6 +1068,10 @@ window.FOTOS_LOCALES = {
   "J88318": {
    "f": "fotos_extra/proto/J88318-bb620b.jpg",
    "src": "https://m.media-amazon.com/images/I/51Cz2w08B8L._AC_SL1500_.jpg"
+  },
+  "J88324": {
+   "f": "fotos_extra/proto/J88324-cca6b4.jpg",
+   "src": "https://cdn11.bigcommerce.com/s-yqqkx/images/stencil/760x760/products/486624/495973/screen shot 2019-03-22 at 12.48.42 pm__02030.1666299783.png?c=2"
   },
   "J88328": {
    "f": "fotos_extra/proto/J88328-a17113.jpg",
