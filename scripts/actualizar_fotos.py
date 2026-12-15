@@ -21,6 +21,7 @@ import re
 import sys
 import time
 import urllib.request
+from urllib.parse import quote
 from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -176,6 +177,7 @@ def nombre_archivo(cod):
 def descargar_foto(url):
     from PIL import Image  # pip install pillow
 
+    url = quote(url, safe=":/?&=%,+;@~#!$'()*[]")    # algunas direcciones traen espacios
     b = pedir(url, cabeceras={"Accept": "image/webp,image/jpeg,image/png,image/*;q=0.8"},
               intentos=2, timeout=15)
     im = Image.open(io.BytesIO(b))
