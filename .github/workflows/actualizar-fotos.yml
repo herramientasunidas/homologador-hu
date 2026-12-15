@@ -1,0 +1,39 @@
+# Cada lunes revisa las fotos: enlaces nuevos de urrea.com y copia local de las fotos de internet.
+# También se puede correr a mano: pestaña Actions > "Actualizar fotos" > Run workflow.
+name: Actualizar fotos
+
+on:
+  schedule:
+    - cron: "17 11 * * 1"   # lunes 6:17 a. m. hora Bogotá
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-fotos
+  cancel-in-progress: false
+
+jobs:
+  fotos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar Pillow
+        run: pip install "pillow>=11"
+
+      - name: Actualizar fotos
+        run: python scripts/actualizar_fotos.py
+
+      - name: Guardar cambios
+        if: always()
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Actualizar fotos (automático)"
+          file_pattern: "catalogo.js fotos_extra/**"
