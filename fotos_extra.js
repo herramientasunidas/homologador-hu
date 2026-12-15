@@ -237,7 +237,7 @@ window.FOTOS_EXTRA = {
     "J60536": {"url":"https://i.ebayimg.com/images/g/s0IAAOSwfjBj68z0/s-l500.jpg"},
     "J60538": {"ref":"J60536"},
     "J60542": {"ref":"J60536"},
-    "J60560": {"url":"https://content.motion.com/cdn-cgi/image/width=3840,fit=scale-down,onerror=redirect,anim=false,format=auto,metadata=none/motion3/fsdb/images/item/Proto_J60560.jpg"},
+    "J60560": {"ref": "J60562"},
     "J60562": {"url":"https://static.rshughes.com/wm/p/wm-350-350-ww/2339a7701dcb00f1a2d6f180ea8e4cc8ff9c4c93.jpg?uf=Picture-Of-Proto-Insert-Bit-J60562"},
     "J6072C": {"url":"https://i.ebayimg.com/images/g/nTcAAOSw~OlljKO3/s-l500.jpg"},
     "J6106A": {"url":"https://www.zoro.com/static/cms/product/large/Z19-2-fo5oy.JPG"},
