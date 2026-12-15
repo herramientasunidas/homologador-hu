@@ -21,6 +21,7 @@ import re
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGO = os.path.join(RAIZ, "catalogo.js")
@@ -175,7 +176,8 @@ def nombre_archivo(cod):
 def descargar_foto(url):
     from PIL import Image  # pip install pillow
 
-    b = pedir(url, cabeceras={"Accept": "image/webp,image/jpeg,image/png,image/*;q=0.8"}, intentos=2)
+    b = pedir(url, cabeceras={"Accept": "image/webp,image/jpeg,image/png,image/*;q=0.8"},
+              intentos=2, timeout=15)
     im = Image.open(io.BytesIO(b))
     im.load()
     if min(im.size) < 100:
@@ -201,11 +203,10 @@ def guardar_fotos_extra():
             indice = leer_js(INDICE)[1]
         except Exception:  # noqa: BLE001
             indice = {}
-    nuevo, usados = {}, set()
-    bajadas, fallas = 0, []
+    nuevo, usados = {"proto": {}, "urrea": {}}, set()
+    tareas = []                                   # (lado, cod, url, rel, ruta, previo)
     for lado in ("proto", "urrea"):
         os.makedirs(os.path.join(CARPETA, lado), exist_ok=True)
-        nuevo[lado] = {}
         for cod, x in sorted((extra.get(lado) or {}).items()):
             url = (x or {}).get("url")
             if not url:
@@ -216,20 +217,33 @@ def guardar_fotos_extra():
             if previo.get("src") == url and previo.get("f") == rel and os.path.exists(ruta):
                 nuevo[lado][cod] = previo
                 usados.add(rel)
-                continue
-            try:
-                escribir_b = descargar_foto(url)
+            else:
+                tareas.append((lado, cod, url, rel, ruta, previo))
+    log(f"Fotos de internet: {len(tareas)} por descargar")
+
+    def bajar(t):
+        try:
+            return t, descargar_foto(t[2]), None
+        except Exception as e:  # noqa: BLE001
+            return t, None, str(e)[:80]
+
+    bajadas, fallas = 0, []
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for n, (t, datos, err) in enumerate(ex.map(bajar, tareas), 1):
+            lado, cod, url, rel, ruta, previo = t
+            if datos:
                 with open(ruta, "wb") as f:
-                    f.write(escribir_b)
+                    f.write(datos)
                 nuevo[lado][cod] = {"f": rel, "src": url}
                 usados.add(rel)
                 bajadas += 1
-            except Exception as e:  # noqa: BLE001
-                fallas.append(f"{lado} {cod}: {str(e)[:80]}")
+            else:
+                fallas.append(f"{lado} {cod}: {err}")
                 if os.path.exists(ruta):          # se conserva la copia anterior
                     nuevo[lado][cod] = previo or {"f": rel, "src": url}
                     usados.add(rel)
-            time.sleep(0.2)
+            if n % 50 == 0:
+                print(f"  {n}/{len(tareas)}", flush=True)
     # Fotos que ya no están en fotos_extra.js
     borradas = 0
     for lado in ("proto", "urrea"):
